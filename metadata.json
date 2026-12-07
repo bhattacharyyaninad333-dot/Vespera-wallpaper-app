@@ -1,0 +1,6 @@
+{
+  "name": "Vespera",
+  "description": "High-resolution wallpaper discovery, curation, and multi-device download platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

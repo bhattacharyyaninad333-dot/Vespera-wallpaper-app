@@ -1,0 +1,286 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'bhattacharyyaninad333@gmail.com';
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'preferredDevice', 'preferredResolution', 'theme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'preferredDevice', 'preferredResolution', 'theme', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.preferredDevice is string && data.preferredDevice in ['desktop', 'laptop', 'smartphone', 'tablet', 'ultrawide', 'dual']
+        && data.preferredResolution is string && data.preferredResolution.size() >= 3 && data.preferredResolution.size() <= 32
+        && data.theme is string && data.theme in ['dark', 'light']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFavorite(data, userId, favoriteId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'wallpaperId', 'title', 'thumbUrl', 'fullUrl',
+          'width', 'height', 'aspectRatio', 'orientation', 'category',
+          'photographer', 'source', 'sourceUrl', 'dominantColor', 'format', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'wallpaperId', 'title', 'thumbUrl', 'fullUrl',
+          'width', 'height', 'aspectRatio', 'orientation', 'category',
+          'photographer', 'source', 'sourceUrl', 'dominantColor', 'format', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == favoriteId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.wallpaperId is string && data.wallpaperId.size() >= 1 && data.wallpaperId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.thumbUrl is string && data.thumbUrl.size() >= 1 && data.thumbUrl.size() <= 1000
+        && data.fullUrl is string && data.fullUrl.size() >= 1 && data.fullUrl.size() <= 1000
+        && data.width is int && data.width >= 100 && data.width <= 20000
+        && data.height is int && data.height >= 100 && data.height <= 20000
+        && data.aspectRatio is string && data.aspectRatio.size() >= 1 && data.aspectRatio.size() <= 32
+        && data.orientation is string && data.orientation in ['landscape', 'portrait', 'square']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.photographer is string && data.photographer.size() >= 1 && data.photographer.size() <= 160
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 64
+        && data.sourceUrl is string && data.sourceUrl.size() >= 1 && data.sourceUrl.size() <= 1000
+        && data.dominantColor is string && data.dominantColor.size() >= 1 && data.dominantColor.size() <= 32
+        && data.format is string && data.format.size() >= 1 && data.format.size() <= 16
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCollection(data, userId, collectionId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'description', 'coverUrl', 'itemCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'name', 'description', 'coverUrl', 'itemCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == collectionId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 300
+        && data.coverUrl is string && data.coverUrl.size() <= 1000
+        && data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollectionItem(data, userId, collectionId, itemId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'collectionId', 'wallpaperId', 'title', 'thumbUrl', 'fullUrl',
+          'width', 'height', 'aspectRatio', 'category', 'photographer', 'source', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'collectionId', 'wallpaperId', 'title', 'thumbUrl', 'fullUrl',
+          'width', 'height', 'aspectRatio', 'category', 'photographer', 'source', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == itemId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.collectionId)
+        && data.collectionId == collectionId
+        && data.wallpaperId is string && data.wallpaperId.size() >= 1 && data.wallpaperId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.thumbUrl is string && data.thumbUrl.size() >= 1 && data.thumbUrl.size() <= 1000
+        && data.fullUrl is string && data.fullUrl.size() >= 1 && data.fullUrl.size() <= 1000
+        && data.width is int && data.width >= 100 && data.width <= 20000
+        && data.height is int && data.height >= 100 && data.height <= 20000
+        && data.aspectRatio is string && data.aspectRatio.size() >= 1 && data.aspectRatio.size() <= 32
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.photographer is string && data.photographer.size() >= 1 && data.photographer.size() <= 160
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHistoryEntry(data, userId, historyId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'entryType', 'wallpaperId', 'title', 'thumbUrl',
+          'width', 'height', 'requestedResolution', 'format', 'category', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'entryType', 'wallpaperId', 'title', 'thumbUrl',
+          'width', 'height', 'requestedResolution', 'format', 'category', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == historyId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.entryType is string && data.entryType in ['view', 'download']
+        && data.wallpaperId is string && data.wallpaperId.size() >= 1 && data.wallpaperId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.thumbUrl is string && data.thumbUrl.size() >= 1 && data.thumbUrl.size() <= 1000
+        && data.width is int && data.width >= 100 && data.width <= 20000
+        && data.height is int && data.height >= 100 && data.height <= 20000
+        && data.requestedResolution is string && data.requestedResolution.size() >= 1 && data.requestedResolution.size() <= 32
+        && data.format is string && data.format.size() >= 1 && data.format.size() <= 16
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data, reportId) {
+      return data.keys().hasAll(['id', 'reporterId', 'wallpaperId', 'source', 'reason', 'details', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'reporterId', 'wallpaperId', 'source', 'reason', 'details', 'status', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == reportId
+        && isValidId(data.reporterId)
+        && data.reporterId == request.auth.uid
+        && data.wallpaperId is string && data.wallpaperId.size() >= 1 && data.wallpaperId.size() <= 128
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 64
+        && data.reason is string && data.reason in ['explicit', 'nudity', 'person_female', 'violence', 'hate', 'offensive', 'other']
+        && data.details is string && data.details.size() <= 500
+        && data.status is string && data.status in ['pending', 'reviewed', 'removed']
+        && data.createdAt is timestamp;
+    }
+
+    // User profile (owner-only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredDevice', 'preferredResolution', 'theme', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      // Favorites subcollection
+      match /favorites/{favoriteId} {
+        allow get: if isValidId(userId) && isValidId(favoriteId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(favoriteId)
+          && isVerifiedOwner(userId)
+          && isValidFavorite(incoming(), userId, favoriteId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(favoriteId) && isVerifiedOwner(userId);
+      }
+
+      // Custom collections subcollection
+      match /collections/{collectionId} {
+        allow get: if isValidId(userId) && isValidId(collectionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(collectionId)
+          && isVerifiedOwner(userId)
+          && isValidCollection(incoming(), userId, collectionId)
+          && incoming().itemCount == 0
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(collectionId)
+          && isVerifiedOwner(userId)
+          && isValidCollection(incoming(), userId, collectionId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['coverUrl', 'itemCount', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(collectionId) && isVerifiedOwner(userId);
+
+        // Items inside a custom collection (Master Gate checks parent collection existence)
+        match /items/{itemId} {
+          allow get: if isValidId(userId) && isValidId(collectionId) && isValidId(itemId)
+            && isOwner(userId)
+            && exists(/databases/$(database)/documents/users/$(userId)/collections/$(collectionId));
+          allow list: if isValidId(userId) && isValidId(collectionId)
+            && isOwner(userId)
+            && resource.data.userId == request.auth.uid
+            && resource.data.collectionId == collectionId;
+          allow create: if isValidId(userId) && isValidId(collectionId) && isValidId(itemId)
+            && isVerifiedOwner(userId)
+            && isValidCollectionItem(incoming(), userId, collectionId, itemId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/collections/$(collectionId));
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(collectionId) && isValidId(itemId)
+            && isVerifiedOwner(userId)
+            && exists(/databases/$(database)/documents/users/$(userId)/collections/$(collectionId));
+        }
+      }
+
+      // Download & recently viewed history
+      match /history/{historyId} {
+        allow get: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(historyId)
+          && isVerifiedOwner(userId)
+          && isValidHistoryEntry(incoming(), userId, historyId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(historyId) && isVerifiedOwner(userId);
+      }
+    }
+
+    // Content moderation reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isVerifiedUser() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidReport(incoming(), reportId)
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && isValidReport(incoming(), reportId)
+        && incoming().id == existing().id
+        && incoming().reporterId == existing().reporterId
+        && incoming().wallpaperId == existing().wallpaperId
+        && incoming().source == existing().source
+        && incoming().reason == existing().reason
+        && incoming().details == existing().details
+        && incoming().createdAt == existing().createdAt
+        && existing().status != 'removed'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+  }
+}
